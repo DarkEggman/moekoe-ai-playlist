@@ -1,0 +1,169 @@
+/* AI 临时歌单 — 悬浮面板样式（全部带 #ai-pl- 前缀，避免污染 MoeKoe 自身样式） */
+
+/* 关键：下面几个容器是 display:flex，会覆盖浏览器默认的 [hidden]{display:none}，
+   所以 hidden 属性等于没生效（设置/关闭按钮点了没反应）。这里强制回来。 */
+#ai-pl-root [hidden] { display: none !important; }
+
+#ai-pl-root {
+  position: fixed;
+  right: 24px;
+  bottom: 96px;
+  z-index: 2147483000;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  /* 平时隐藏，鼠标移到这块位置才出现；面板开着时保持可见 */
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+#ai-pl-root:hover,
+#ai-pl-root.ai-pl-open { opacity: 1; }
+
+/* 悬停热区比按钮本身大一圈，不用精确对准圆心 */
+#ai-pl-root::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+}
+
+#ai-pl-fab {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.88);
+  /* ---- 液态玻璃按钮：半透明 + 背景模糊 + 顶缘高光 ---- */
+  background: rgba(255, 255, 255, 0.10);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0.6;
+  transition: transform .15s, opacity .2s, background .2s;
+}
+#ai-pl-fab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .30), rgba(255, 255, 255, 0) 55%);
+}
+#ai-pl-fab:hover { transform: scale(1.08); opacity: 1; background: rgba(255, 255, 255, 0.16); }
+
+#ai-pl-panel {
+  position: absolute;
+  right: 0;
+  bottom: 56px;
+  width: 360px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  color: #eef0f4;
+  border-radius: 16px;
+  overflow: hidden;
+  /* ---- 液态玻璃 ---- */
+  background: rgba(28, 30, 38, 0.52);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 14px 44px rgba(0, 0, 0, 0.42),
+    0 2px 8px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* 玻璃内的一点高光斜纹 */
+#ai-pl-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(120% 60% at 10% 0%, rgba(255, 255, 255, 0.10), transparent 60%);
+  z-index: 0;
+}
+
+#ai-pl-head,
+#ai-pl-settings,
+#ai-pl-main { position: relative; z-index: 1; }
+
+#ai-pl-head {
+  display: flex;
+  background: rgba(255,255,255,0.04);
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, .04);
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  font-weight: 600;
+}
+#ai-pl-head > span { flex: 1; }
+#ai-pl-ver { font-size: 10px; color: #9a9aa2; font-weight: 400; margin-left: 6px; letter-spacing: .3px; }
+#ai-pl-head button {
+  background: transparent;
+  border: none;
+  color: #9a9aa2;
+  cursor: pointer;
+  font-size: 15px;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+#ai-pl-head button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+
+#ai-pl-settings, #ai-pl-main { padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+#ai-pl-settings label { font-size: 12px; color: #9a9aa2; margin-top: 4px; }
+#ai-pl-settings input, #ai-pl-prompt {
+  width: 100%;
+  box-sizing: border-box;
+  background: #141519;
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: #e8e8ea;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  outline: none;
+}
+#ai-pl-settings input:focus, #ai-pl-prompt:focus { border-color: #7b5cff; }
+#ai-pl-prompt { resize: vertical; min-height: 54px; font-family: inherit; }
+
+#ai-pl-save, #ai-pl-go, #ai-pl-play {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #fff;
+  background: #7b5cff;
+}
+#ai-pl-go { background: #7b5cff; }
+#ai-pl-go:disabled { opacity: .5; cursor: default; }
+#ai-pl-save { background: #3a3b44; }
+#ai-pl-play { background: linear-gradient(135deg, #ff6bcb, #7b5cff); font-weight: 600; }
+
+#ai-pl-status { font-size: 12px; color: #9a9aa2; min-height: 18px; word-break: break-all; }
+#ai-pl-status.err { color: #ff7b7b; }
+
+#ai-pl-list { display: flex; flex-direction: column; gap: 4px; max-height: 38vh; overflow-y: auto; }
+.ai-pl-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .03);
+  cursor: pointer;
+  transition: background .15s;
+}
+.ai-pl-row:hover { background: rgba(255, 255, 255, .12); }
+.ai-pl-idx { color: #6b6b74; font-size: 11px; width: 18px; flex: none; text-align: right; }
+.ai-pl-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-pl-author { color: #9a9aa2; font-size: 12px; flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

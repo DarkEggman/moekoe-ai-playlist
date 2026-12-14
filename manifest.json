@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "AI 临时歌单",
+  "plugin_id": "ai-playlist",
+  "moekoe": true,
+  "minversion": "1.7.3",
+  "version": "1.1.0",
+  "description": "输入一句话，AI 理解后按歌手搜歌，生成临时歌单：点任意一首单曲播放，或整单加入队列。不建账号歌单、不写收藏。需要自己填 OpenAI 兼容 API Key。",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["file:///*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["inject.js"],
+      "matches": ["file:///*"]
+    }
+  ]
+}
