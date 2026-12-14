@@ -9,10 +9,11 @@
  * 不再用泛化关键词直接搜歌（"欧美摇滚"会把许巍、黑豹一起搜出来）。
  */
 
-// MoeKoe 内置 API 端口候选
-// 1.7.3 起内置 API 在 6520（老的 app_win 是 6521，已弃用）
+// MoeKoe 本地 API 端口候选：
+// 6530 = 装了「推荐增强代理」时的转发端口（优先走它）
+// 6520 = MoeKoe 1.7.3 起的内置 API；6521 = 旧版 app_win 的内置 API（已弃用，仅兜底）
 const API_PORTS = [6530, 6520, 6521];
-const BG_VERSION = 'v4.1-artists';
+const BG_VERSION = 'v4.2-artists';
 
 const SYSTEM_PROMPT = `你是 MoeKoe 音乐客户端的歌单助手。用户用中文描述他想要的歌单
 （例如“来点欧美摇滚”、“适合下雨天的粤语慢歌”、“来点术曲”、“跑操时听的电音”）。
@@ -38,18 +39,34 @@ async function chat(prompt, config, temperature) {
   const key = String(config.apiKey || '').trim();
   if (!key) throw new Error('还没配置 API Key（点右上角齿轮）');
 
-  const res = await fetch(base + '/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-    body: JSON.stringify({
-      model: config.model || 'gpt-4o-mini',
-      temperature,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: prompt },
-      ],
-    }),
-  });
+  // 权限只给了 https 和本机回环，别让保存的旧地址/手填地址悄悄失败
+  let apiUrl;
+  try {
+    const u = new URL(base);
+    const isLocal = u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+    if (u.protocol !== 'https:' && !isLocal) throw new Error('bad');
+    apiUrl = new URL('chat/completions', base.replace(/\/?$/, '/'));
+  } catch {
+    throw new Error('API Base 需要是 https:// 地址（本机服务可用 http://127.0.0.1 或 http://localhost）：' + base);
+  }
+
+  let res;
+  try {
+    res = await fetch(apiUrl.href, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model: config.model || 'gpt-4o-mini',
+        temperature,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+  } catch (e) {
+    throw new Error('连不上 AI 接口（检查 API Base / 网络）：' + String(e?.message || e));
+  }
 
   const text = await res.text();
   if (!res.ok) throw new Error(`AI 接口 ${res.status}: ${text.slice(0, 200)}`);
@@ -97,18 +114,21 @@ function parsePlan(text) {
   return { artists, songs, lang };
 }
 
-/** 调 MoeKoe 搜索接口 */
+/** 调 MoeKoe 搜索接口；返回 { lists, reachable, error } */
 async function searchSongs(keyword) {
   const q = encodeURIComponent(keyword);
+  let reachable = false;
+  let error = '';
   for (const port of API_PORTS) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/search?keywords=${q}&page=1&pagesize=8&type=1`, { method: 'GET' });
-      if (!res.ok) continue;
+      if (!res.ok) { error = `HTTP ${res.status}（端口 ${port}）`; continue; }
       const j = await res.json();
-      if (j?.status === 1 && Array.isArray(j.data?.lists)) return j.data.lists;
-    } catch { /* 试下一个端口 */ }
+      reachable = true;
+      if (j?.status === 1 && Array.isArray(j.data?.lists)) return { lists: j.data.lists, reachable: true, error: '' };
+    } catch (e) { error = String(e?.message || e); }
   }
-  return [];
+  return { lists: [], reachable, error };
 }
 
 /** 把搜索结果转成播放器认识的结构 */
@@ -155,6 +175,12 @@ function pickBest(list, title, artist) {
 /** 按计划取歌 */
 async function resolvePlan(plan) {
   const out = [];
+  let apiReachable = false;
+  const search = async (keyword) => {
+    const r = await searchSongs(keyword);
+    if (r.reachable) apiReachable = true;
+    return r.lists;
+  };
   const seen = new Set();
   const seenNames = new Set();
   const push = (s) => {
@@ -169,7 +195,7 @@ async function resolvePlan(plan) {
 
   // 1) 按歌手取歌：搜索结果里保留歌手名对得上的那些
   for (const artist of plan.artists) {
-    const list = await searchSongs(artist);
+    const list = await search(artist);
     let hits = list.filter((s) => artistMatches(s, artist));
 
     // 用户要求了语言（如“粤语”）→ 只留该语言的；该歌手一首都没有才不过滤
@@ -186,7 +212,7 @@ async function resolvePlan(plan) {
   // 2) 用户点名的歌
   for (const it of plan.songs) {
     const kw = `${it.title} ${it.artist}`.trim();
-    const list = await searchSongs(kw);
+    const list = await search(kw);
     const best = pickBest(list, it.title, it.artist);
     if (best) push(best);
   }
@@ -196,7 +222,7 @@ async function resolvePlan(plan) {
     const j = Math.floor(Math.random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
-  return out.slice(0, 30);
+  return { songs: out.slice(0, 30), apiReachable };
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -207,17 +233,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       } else if (msg?.type === 'ai-generate') {
         const content = await chat(msg.prompt, msg.config || {}, 0.6);
         const plan = parsePlan(content);
-        const songs = await resolvePlan(plan);
+        const { songs, apiReachable } = await resolvePlan(plan);
         sendResponse({
           ok: true,
           songs,
+          apiReachable,
           total: plan.artists.length + plan.songs.length,
           plan,
           artists: plan.artists,
         });
       } else if (msg?.type === 'search') {
-        const list = await searchSongs(msg.keyword || '');
-        sendResponse({ ok: true, songs: list.map(toSong).filter((s) => s.hash) });
+        const { lists, reachable } = await searchSongs(msg.keyword || '');
+        sendResponse({ ok: true, songs: lists.map(toSong).filter((s) => s.hash), apiReachable: reachable });
       } else {
         sendResponse({ ok: false, error: 'unknown message' });
       }

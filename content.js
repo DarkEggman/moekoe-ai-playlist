@@ -105,8 +105,17 @@
     el.main.hidden = !el.settings.hidden;
   });
   el.save.addEventListener('click', () => {
+    const apiBase = el.apiBase.value.trim() || DEFAULT_CFG.apiBase;
+    try {
+      const u = new URL(apiBase);
+      const isLocal = u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
+      if (u.protocol !== 'https:' && !isLocal) throw new Error('bad');
+    } catch {
+      setStatus('API Base 需要是 https:// 地址（本机服务可用 http://127.0.0.1 或 http://localhost）', true);
+      return;
+    }
     config = {
-      apiBase: el.apiBase.value.trim() || DEFAULT_CFG.apiBase,
+      apiBase,
       apiKey: el.apiKey.value.trim(),
       model: el.model.value.trim() || DEFAULT_CFG.model,
     };
@@ -139,7 +148,11 @@
       songs = res.songs || [];
       const names = (res.artists || []).join(' / ');
       if (!songs.length) {
-        setStatus(`AI 给了 ${res.total ?? 0} 个候选${names ? '（' + names + '）' : ''}，但一首歌都没搜到`, true);
+        if (res.apiReachable === false) {
+          setStatus('本地搜索接口没有响应：请确认 MoeKoe 内置 API（6520）或「推荐增强代理」（6530）已启动', true);
+        } else {
+          setStatus(`AI 给了 ${res.total ?? 0} 个候选${names ? '（' + names + '）' : ''}，但一首歌都没搜到`, true);
+        }
         return;
       }
 
