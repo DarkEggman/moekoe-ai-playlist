@@ -4,13 +4,17 @@
   "plugin_id": "ai-playlist",
   "moekoe": true,
   "minversion": "1.7.3",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "输入一句话，AI 理解后按歌手搜歌，生成临时歌单：点任意一首单曲播放，或整单加入队列。不建账号歌单、不写收藏。需要自己填 OpenAI 兼容 API Key。",
   "icons": { "128": "icons/icon128.png" },
   "permissions": ["storage"],
   "host_permissions": ["https://*/*", "http://127.0.0.1/*"],
   "background": {
     "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "settings.html",
+    "default_title": "AI 临时歌单 · 支持一下"
   },
   "content_scripts": [
     {
