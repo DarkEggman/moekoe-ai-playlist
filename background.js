@@ -55,6 +55,7 @@ async function chat(prompt, config, temperature) {
     res = await fetch(apiUrl.href, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      signal: AbortSignal.timeout(45000),
       body: JSON.stringify({
         model: config.model || 'gpt-4o-mini',
         temperature,
@@ -65,6 +66,7 @@ async function chat(prompt, config, temperature) {
       }),
     });
   } catch (e) {
+    if (e?.name === 'TimeoutError') throw new Error('AI 接口超过 45 秒没有响应，请稍后再试');
     throw new Error('连不上 AI 接口（检查 API Base / 网络）：' + String(e?.message || e));
   }
 
@@ -121,7 +123,7 @@ async function searchSongs(keyword) {
   let error = '';
   for (const port of API_PORTS) {
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/search?keywords=${q}&page=1&pagesize=8&type=1`, { method: 'GET' });
+      const res = await fetch(`http://127.0.0.1:${port}/search?keywords=${q}&page=1&pagesize=8&type=1`, { method: 'GET', signal: AbortSignal.timeout(4000) });
       if (!res.ok) { error = `HTTP ${res.status}（端口 ${port}）`; continue; }
       const j = await res.json();
       reachable = true;
